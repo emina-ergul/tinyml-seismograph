@@ -167,8 +167,6 @@ int main(void)
   	  HAL_GPIO_WritePin(GPIOD, GPIO_PIN_13, GPIO_PIN_SET);
   }
 
-  read_xyz(&ax, &ay, &az);
-
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -178,9 +176,13 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  uint8_t test[] = "hi\n";
-	  CDC_Transmit_FS(test, strlen((char *)test));
-	  HAL_Delay(2000);
+	  read_xyz(&ax, &ay, &az);
+
+	  char buf[35];
+	  int res = snprintf(buf, sizeof(buf), "%d,%d,%d\n", ax, ay, az);
+
+	  CDC_Transmit_FS((uint8_t*)buf, res);
+	  HAL_Delay(10);
   }
   /* USER CODE END 3 */
 }
