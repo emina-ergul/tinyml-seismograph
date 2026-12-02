@@ -13,5 +13,6 @@ firmware/.settings/
 __pycache__/
 *.pyc
 .venv/
+.venv-win/
 
 data/raw/
