@@ -45,6 +45,8 @@
 /* Private variables ---------------------------------------------------------*/
 SPI_HandleTypeDef hspi1;
 
+TIM_HandleTypeDef htim2;
+
 /* USER CODE BEGIN PV */
 volatile uint8_t who_am_i = 0;
 volatile uint8_t sensor_ok = 0;
@@ -57,6 +59,7 @@ int16_t ax, ay, az;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_SPI1_Init(void);
+static void MX_TIM2_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -72,6 +75,8 @@ static void MX_SPI1_Init(void);
 #define CTRL_REG4  0x20
 #define CTRL_write 0x6F
 #define OUT_X_L 0x28
+
+volatile uint32_t sample_ticks = 0;
 
 static uint8_t read_reg(uint8_t reg)
 {
@@ -108,6 +113,14 @@ static void read_xyz(int16_t *x, int16_t *y, int16_t *z)
 	*z = (int16_t)(rx[5] | (rx[6] << 8));
 }
 
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == TIM2)
+    {
+        sample_ticks++;
+    }
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -141,6 +154,7 @@ int main(void)
   MX_GPIO_Init();
   MX_SPI1_Init();
   MX_USB_DEVICE_Init();
+  MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
   HAL_GPIO_WritePin(GPIOE, GPIO_PIN_3, GPIO_PIN_SET);
   HAL_Delay(100);
@@ -167,6 +181,7 @@ int main(void)
   	  HAL_GPIO_WritePin(GPIOD, GPIO_PIN_13, GPIO_PIN_SET);
   }
 
+  HAL_TIM_Base_Start_IT(&htim2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -176,13 +191,17 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  read_xyz(&ax, &ay, &az);
+	  if (sample_ticks > 0) {
+		  sample_ticks--;
 
-	  char buf[35];
-	  int res = snprintf(buf, sizeof(buf), "%d,%d,%d\n", ax, ay, az);
+		  read_xyz(&ax, &ay, &az);
 
-	  CDC_Transmit_FS((uint8_t*)buf, res);
-	  HAL_Delay(10);
+		  char buf[35];
+		  int res = snprintf(buf, sizeof(buf), "%d,%d,%d\n", ax, ay, az);
+
+		  CDC_Transmit_FS((uint8_t*)buf, res);
+
+	  }
   }
   /* USER CODE END 3 */
 }
@@ -267,6 +286,51 @@ static void MX_SPI1_Init(void)
   /* USER CODE BEGIN SPI1_Init 2 */
 
   /* USER CODE END SPI1_Init 2 */
+
+}
+
+/**
+  * @brief TIM2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM2_Init(void)
+{
+
+  /* USER CODE BEGIN TIM2_Init 0 */
+
+  /* USER CODE END TIM2_Init 0 */
+
+  TIM_ClockConfigTypeDef sClockSourceConfig = {0};
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM2_Init 1 */
+
+  /* USER CODE END TIM2_Init 1 */
+  htim2.Instance = TIM2;
+  htim2.Init.Prescaler = 8399;
+  htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim2.Init.Period = 99;
+  htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_INTERNAL;
+  if (HAL_TIM_ConfigClockSource(&htim2, &sClockSourceConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim2, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM2_Init 2 */
+
+  /* USER CODE END TIM2_Init 2 */
 
 }
 
